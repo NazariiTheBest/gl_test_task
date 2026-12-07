@@ -14,3 +14,6 @@ wheels/
 
 # PDF task description
 Internship Task.pdf
+
+# Jupyter
+.ipynb_checkpoints/
