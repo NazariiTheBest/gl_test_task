@@ -15,3 +15,12 @@ def check_ollama():
         return f"Model {MODEL} is not downloaded. Run `ollama pull {MODEL}` and click Try again."
     except (ConnectionError, httpx.HTTPError):
         return "Ollama is not running. Start it and click Try again."
+
+
+def cut_history(history):
+    # Ollama cuts a long chat silently, so the oldest messages are deleted here (experiments/05)
+    pass
+
+
+def stream_answer(prompt, history, reminder):
+    pass
