@@ -6,7 +6,7 @@ FILE = "storage/settings.json"
 DEFAULT = {
     "user_name": "",
     "user_info": "",
-    "bot_name": "Max",
+    "bot_name": "Stepan",
     "bot_role": "Personal Assistant",
     "instructions": "Be friendly and helpful.",
 }
