@@ -1,5 +1,8 @@
 import streamlit as st
 
+from gl_task.logic.llm import stream_answer
+from gl_task.logic.prompts import persona_reminder, reply_prompt
+
 
 def show_chat(settings):
     st.title("Chat")
@@ -22,7 +25,7 @@ def show_chat(settings):
     # if the last message is from the user, the bot has to answer it,
     # so nothing is lost when the answer fails or is interrupted
     if history and history[-1]["role"] == "user":
-        pass
+        show_answer(settings, history)
 
 
 def show_answer(settings, history):
@@ -30,6 +33,14 @@ def show_answer(settings, history):
     bot.write("**Bot:** ...")
     answer = ""
     try:
-        pass
+        for part in stream_answer(reply_prompt(settings), history, persona_reminder(settings)):
+            answer += part
+            bot.write(f"**Bot:** {answer}")
+
+        history.append({
+            "role": "assistant",
+            "content": answer
+        })
     except ConnectionError:
-        pass
+        st.error("Ollama does not answer")
+        st.button("Try again")
