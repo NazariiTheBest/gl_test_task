@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "chromadb>=1.5.9",
+    "ddgs>=9.16.1",
     "ollama>=0.6.5",
     "streamlit>=1.65.0",
 ]
