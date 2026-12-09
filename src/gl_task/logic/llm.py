@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import ollama
 
@@ -25,7 +27,20 @@ def cut_history(history):
     return history
 
 
-def stream_answer(prompt, history, reminder):
+def decide(prompt, messages, schema):
+    messages = [{"role": "system", "content": prompt}] + cut_history(messages)
+    try:
+        r = client.chat(MODEL, messages, format=schema, think=False, options={"temperature": 0, "num_ctx": CONTEXT, "num_predict": 400})
+    except (httpx.HTTPError, ollama.ResponseError):
+        raise ConnectionError("Ollama does not answer")
+    try:
+        return json.loads(r.message.content)
+    except json.JSONDecodeError:
+        # with the schema it should not happen, but if it does, the bot just answers
+        return {"thought": "", "action": "reply"}
+
+
+def stream_answer(prompt, history, extra):
     history = cut_history(history)
     last = history.pop()
     messages = [
@@ -37,7 +52,7 @@ def stream_answer(prompt, history, reminder):
     messages += history
     messages.append({
         "role": "user",
-        "content": last["content"] + "\n\n" + reminder
+        "content": last["content"] + "\n\n" + extra
     })
 
     try:
