@@ -74,11 +74,17 @@ def show_answer(settings, history, board):
             answer += part
             bot.write(f"**Bot:** {answer}")
 
+        # the answer goes to the history only after this,
+        # so if the page is interrupted, the bot answers and remembers again
+        bot.write(f"**Bot:** {answer}\n\n_remembering..._")
+        agent.remember(history)
+
         history.append({
             "role": "assistant",
             "content": answer
         })
         steps.clear()
+        bot.write(f"**Bot:** {answer}")
     except ConnectionError:
         st.error("Ollama does not answer")
         st.button("Try again")
