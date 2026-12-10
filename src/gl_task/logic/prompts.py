@@ -40,11 +40,17 @@ If the list had "5. Fix the lamp":
 """
 
 
-def decision_prompt(settings, tasks):
+def decision_prompt(settings, tasks, facts):
     user = settings["user_name"] or "the user"
     prompt = f"You are {settings['bot_name']}. Your role: {settings['bot_role']}.\n"
     prompt += f"You are talking to {user}. {settings['user_info']}\n\n"
     prompt += RULES
+    # facts from the memory, so "the weather tomorrow" is for the user's city (see experiments/09)
+    if facts:
+        prompt += "What you remember about the user, use it only if it helps:\n"
+        for fact in facts:
+            prompt += f"- {fact}\n"
+        prompt += "\n"
     # at the end, because at the top the model mostly ignores them (see experiments/03)
     prompt += f"The user has set these instructions for you, always follow them: {settings['instructions']}\n\n"
     prompt += "The user's to-do list, only for reference. Do not start these tasks unless the user agrees:\n"
@@ -72,17 +78,77 @@ def decision_schema(task_ids):
     return {"anyOf": [{"type": "object", "properties": a, "required": list(a)} for a in actions]}
 
 
-def reply_prompt(settings):
+def reply_prompt(settings, facts):
     user = settings["user_name"] or "the user"
     today = datetime.date.today().strftime("%A, %d %B %Y")
-    return f"""You are {settings["bot_name"]}. Your role: {settings["bot_role"]}.
+    prompt = f"""You are {settings["bot_name"]}. Your role: {settings["bot_role"]}.
 You are talking to {user}. {settings["user_info"]}
 {settings["instructions"]}
 Keep your answers short. Today is {today}.
 Never make up facts. If you do not know something or the tool results do not have it, say so."""
+    # see experiments/05
+    if facts:
+        prompt += "\n\nWhat you remember about the user, use it only if it helps to answer:\n"
+        prompt += "\n".join("- " + fact for fact in facts)
+    return prompt
 
 
 def persona_reminder(settings):
     # when the persona changes, the model still copies the style of its old answers,
     # so the persona is repeated at the end (see experiments/04)
     return f"(Reply as {settings['bot_name']}, {settings['bot_role']}. {settings['instructions']})"
+
+
+# what to keep in the long-term memory, tested in experiments/05
+SAVE_RULES = """You decide what an assistant should remember about the user for a long time.
+
+Save: facts about the user and people close to them, preferences, plans, finished tasks, anything the user asks to remember.
+Do not save: greetings, small talk, questions, requests, passing moods.
+
+Reply with JSON: {"thought": "...", "facts": ["..."]}
+Write every fact as a full sentence that starts with "The user". If there is nothing to save, facts is an empty list.
+A question or a request can contain a fact too, then save only the fact.
+
+Examples:
+"Hello there!" -> {"thought": "Just a greeting.", "facts": []}
+"Which city is bigger, Rome or Paris?" -> {"thought": "A question without facts about the user.", "facts": []}
+"Put ironing the shirts on the list." -> {"thought": "A request, the to-do list keeps it.", "facts": []}
+"I play the guitar and I love jazz." -> {"thought": "A hobby and a preference.", "facts": ["The user plays the guitar.", "The user loves jazz."]}
+"What can I cook for my son? He can't eat eggs." -> {"thought": "A question, but there is a fact about the son.", "facts": ["The user has a son who can't eat eggs."]}
+"Done, the lamp is fixed!" -> {"thought": "A finished task.", "facts": ["The user fixed the lamp."]}
+"""
+
+SAVE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "thought": {"type": "string", "maxLength": 200},
+        "facts": {"type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 3},
+    },
+    "required": ["thought", "facts"],
+}
+
+# what to do with an old fact when a similar new one comes, tested in experiments/09
+COMPARE_RULES = """You keep the memory about the user up to date. Compare an old fact with a new fact about the user.
+
+Answer with one word:
+- "same": the new fact says the same thing as the old one, maybe with more details
+- "replaces": the old fact is not true anymore because of the new one
+- "different": both facts can be true at the same time, or they are about different things
+
+Reply with JSON: {"thought": "...", "answer": "same" or "replaces" or "different"}
+
+Examples:
+Old: "The user has a cat." New: "The user has a cat named Tom." -> {"thought": "The same cat, the new fact has the name.", "answer": "same"}
+Old: "The user plays the guitar." New: "The user gave up the guitar." -> {"thought": "The user does not play anymore.", "answer": "replaces"}
+Old: "The user was born in Krakow." New: "The user lives in Warsaw." -> {"thought": "Being born in one city and living in another can both be true.", "answer": "different"}
+Old: "The user likes jazz." New: "The user went to a rock concert." -> {"thought": "Going to one concert does not change what the user likes.", "answer": "different"}
+"""
+
+COMPARE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "thought": {"type": "string", "maxLength": 200},
+        "answer": {"enum": ["same", "replaces", "different"]},
+    },
+    "required": ["thought", "answer"],
+}
