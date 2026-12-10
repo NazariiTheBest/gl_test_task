@@ -900,6 +900,7 @@ source = { editable = "." }
 dependencies = [
     { name = "chromadb" },
     { name = "ddgs" },
+    { name = "httpx" },
     { name = "ollama" },
     { name = "streamlit", version = "1.65.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "streamlit", version = "1.68.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
@@ -909,6 +910,7 @@ dependencies = [
 requires-dist = [
     { name = "chromadb", specifier = ">=1.5.9" },
     { name = "ddgs", specifier = ">=9.16.1" },
+    { name = "httpx", specifier = ">=0.29.0" },
     { name = "ollama", specifier = ">=0.6.5" },
     { name = "streamlit", specifier = ">=1.65.0" },
 ]

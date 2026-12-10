@@ -1,18 +1,16 @@
 [project]
 name = "gl-task"
 version = "0.1.0"
-description = "Add your description here"
+description = "A local agent with a persona, memory, tools and proactivity on Streamlit, Ollama and ChromaDB"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "chromadb>=1.5.9",
     "ddgs>=9.16.1",
+    "httpx>=0.29.0",
     "ollama>=0.6.5",
     "streamlit>=1.65.0",
 ]
-
-[project.scripts]
-gl-task = "gl_task:main"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
