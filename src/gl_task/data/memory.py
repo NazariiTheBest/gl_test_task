@@ -35,6 +35,22 @@ def find(text, count):
     return found
 
 
+def all_facts():
+    # the replaced facts too, for the Under the Hood page
+    r = facts.get()
+    found = []
+    for i in range(len(r["ids"])):
+        found.append({
+            "id": r["ids"][i],
+            "text": r["documents"][i],
+            "date": r["metadatas"][i]["date"],
+            "replaced": r["metadatas"][i]["replaced"],
+            "replaced_by": r["metadatas"][i].get("replaced_by", ""),
+        })
+    found.sort(key=lambda fact: int(fact["id"]))
+    return found
+
+
 def save(text):
     # nothing is deleted, so the number is always new
     number = str(facts.count() + 1)

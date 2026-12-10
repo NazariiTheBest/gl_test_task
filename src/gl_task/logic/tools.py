@@ -90,14 +90,19 @@ def add_task(text, can_search):
     return f"Task {number} added."
 
 
-def complete_task(number):
+def complete_task(number, log):
     todo.complete_task(number)
     # finished tasks go to the long-term memory, the user may not say it in the chat
     # when the bot does its own task
     for task in todo.load_tasks():
         if task["id"] == number:
             day = datetime.date.today().strftime("%d %B %Y")
-            memory.save(f'The task "{task["text"]}" was done on {day}.')
+            fact = f'The task "{task["text"]}" was done on {day}.'
+            memory.save(fact)
+            log.append({
+                "type": "saved",
+                "text": fact,
+            })
     return f"Task {number} is done."
 
 

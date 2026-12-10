@@ -27,12 +27,21 @@ def cut_history(history):
     return history
 
 
-def decide(prompt, messages, schema):
+def decide(prompt, messages, schema, log, name):
     messages = [{"role": "system", "content": prompt}] + cut_history(messages)
     try:
         r = client.chat(MODEL, messages, format=schema, think=False, options={"temperature": 0, "num_ctx": CONTEXT, "num_predict": 400})
     except (httpx.HTTPError, ollama.ResponseError):
         raise ConnectionError("Ollama does not answer")
+
+    # exactly what the model got, for the Under the Hood page
+    log.append({
+        "type": "call",
+        "name": name,
+        "messages": messages,
+        "tokens": r.prompt_eval_count,
+        "reply": r.message.content,
+    })
     try:
         return json.loads(r.message.content)
     except json.JSONDecodeError:
@@ -40,7 +49,7 @@ def decide(prompt, messages, schema):
         return {"thought": "", "action": "reply"}
 
 
-def stream_answer(prompt, history, extra):
+def stream_answer(prompt, history, extra, log):
     history = cut_history(history)
     last = history.pop()
     messages = [
@@ -55,8 +64,22 @@ def stream_answer(prompt, history, extra):
         "content": last["content"] + "\n\n" + extra
     })
 
+    reply = ""
+    tokens = 0
     try:
         for part in client.chat(MODEL, messages, stream=True, think=False, options={"num_ctx": CONTEXT}):
+            reply += part.message.content
+            # the last part has the size of the prompt
+            if part.done:
+                tokens = part.prompt_eval_count
             yield part.message.content
     except (httpx.HTTPError, ollama.ResponseError):
         raise ConnectionError("Ollama does not answer")
+
+    log.append({
+        "type": "call",
+        "name": "answer",
+        "messages": messages,
+        "tokens": tokens,
+        "reply": reply,
+    })

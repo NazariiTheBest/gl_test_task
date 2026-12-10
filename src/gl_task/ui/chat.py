@@ -12,6 +12,9 @@ def show_chat(settings):
     # steps of the answer that is being made right now
     if "steps" not in st.session_state:
         st.session_state.steps = []
+    # what the bot did for the last question, for the Under the Hood page
+    if "log" not in st.session_state:
+        st.session_state.log = []
     history = st.session_state.history
 
     # the field is blocked while the bot is working, so a new message cannot interrupt it
@@ -21,6 +24,7 @@ def show_chat(settings):
             "role": "user",
             "content": text,
         })
+        st.session_state.log = []
     
     left, right = st.columns([3, 1])
     with right:
@@ -60,24 +64,26 @@ def show_board(board):
 
 def show_answer(settings, history, board):
     steps = st.session_state.steps
+    log = st.session_state.log
     bot = st.empty()
     bot.write("**Bot:** ...")
     try:
-        for event, decision in agent.run(settings, history, steps):
+        facts = agent.recall(history, log)
+        for event, decision in agent.run(settings, history, steps, facts, log):
             if event == "doing":
                 bot.write(f"**Bot:** _{doing(decision)}..._")
             else:
                 show_board(board)
 
         answer = ""
-        for part in agent.answer(settings, history, steps):
+        for part in agent.answer(settings, history, steps, facts, log):
             answer += part
             bot.write(f"**Bot:** {answer}")
 
         # the answer goes to the history only after this,
         # so if the page is interrupted, the bot answers and remembers again
         bot.write(f"**Bot:** {answer}\n\n_remembering..._")
-        agent.remember(history)
+        agent.remember(history, log)
 
         history.append({
             "role": "assistant",
