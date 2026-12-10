@@ -220,6 +220,7 @@ The memory:
 - The check for words from the message works only for English (10).
 - Things that do not last can be saved: "Not now." was saved as "The user is not available now.". Empty facts like "The user likes music." are saved too (10).
 - When a fact changes, a true old fact can be marked as replaced: "The user is a vegetarian." after "The user does not eat fish.", 1 of 18 times (09).
+- A request for the to-do list can be saved as a fact. In the app "Remind me to find a vegetarian restaurant in Lviv and to buy cat food." was saved as "The user needs to find a vegetarian restaurant in Lviv.", and the comparison said it is the same as "The user is a vegetarian.", so that true fact was marked as replaced. Both steps run with temperature 0, so this message gives the same result every time.
 
 The tools:
 - The weather takes the first place the service finds for the name. Old or local names can give another place: "Kiev" is a village in Russia, "Kharkov" a village in Azerbaijan, "Wien" a town in the USA.
