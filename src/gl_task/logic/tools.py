@@ -5,7 +5,7 @@ import httpx
 from ddgs import DDGS
 from ddgs.exceptions import DDGSException
 
-from gl_task.data import todo
+from gl_task.data import memory, todo
 
 WEATHER_CODES = {
     0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "cloudy", 45: "fog", 48: "fog",
@@ -92,6 +92,12 @@ def add_task(text, can_search):
 
 def complete_task(number):
     todo.complete_task(number)
+    # finished tasks go to the long-term memory, the user may not say it in the chat
+    # when the bot does its own task
+    for task in todo.load_tasks():
+        if task["id"] == number:
+            day = datetime.date.today().strftime("%d %B %Y")
+            memory.save(f'The task "{task["text"]}" was done on {day}.')
     return f"Task {number} is done."
 
 
