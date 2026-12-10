@@ -1,4 +1,5 @@
 import json
+import re
 
 from gl_task.data import memory, todo
 from gl_task.logic import llm, prompts, tools
@@ -7,6 +8,11 @@ MAX_STEPS = 5
 # only old facts this close to a new one are compared with it,
 # in experiments/09 real changes were up to 0.49 and wrong ones from 0.59
 CLOSE = 0.55
+# words that say nothing about the user
+COMMON_WORDS = set("""the a an and or but so to of in on at for with from about
+i i'm i've me my you your it it's this that what what's who how
+is am are was were be been has have had do does did can can't don't will would
+he she his her we our us they them their user""".split())
 
 
 def run(settings, history, steps):
@@ -72,8 +78,9 @@ def recall(history):
 def remember(history):
     # after the answer the bot decides itself what to keep about the user (see experiments/05)
     # the last message in the history is the user's
+    message = history[-1]["content"]
     found = llm.decide(prompts.SAVE_RULES, history[-1:], prompts.SAVE_SCHEMA)
-    new_facts = found.get("facts", [])
+    new_facts = [fact for fact in found.get("facts", []) if from_message(fact, message)]
 
     # a new fact is compared with each very similar old one,
     # one list of all of them made the model throw away true facts (see experiments/09)
@@ -83,6 +90,16 @@ def remember(history):
                 memory.replace(old["id"], fact)
     for fact in new_facts:
         memory.save(fact)
+
+
+def from_message(fact, message):
+    # for "What do you know about me?" the model copies facts from the examples in its prompt,
+    # so a fact has to have a word from the message, a common one does not count (see experiments/10)
+    words = set(re.findall(r"[a-z0-9']+", message.lower())) - COMMON_WORDS
+    for word in re.findall(r"[a-z0-9']+", fact.lower()):
+        if word in words:
+            return True
+    return False
 
 
 def compare(old, new):
