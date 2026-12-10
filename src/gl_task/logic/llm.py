@@ -49,6 +49,24 @@ def decide(prompt, messages, schema, log, name):
         return {"thought": "", "action": "reply"}
 
 
+def write(prompt, log, name):
+    # plain text without the stream, the code checks it before it is shown
+    messages = [{"role": "system", "content": prompt}]
+    try:
+        r = client.chat(MODEL, messages, think=False, options={"num_ctx": CONTEXT})
+    except (httpx.HTTPError, ollama.ResponseError):
+        raise ConnectionError("Ollama does not answer")
+
+    log.append({
+        "type": "call",
+        "name": name,
+        "messages": messages,
+        "tokens": r.prompt_eval_count,
+        "reply": r.message.content,
+    })
+    return r.message.content.strip()
+
+
 def stream_answer(prompt, history, extra, log):
     history = cut_history(history)
     last = history.pop()

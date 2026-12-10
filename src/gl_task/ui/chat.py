@@ -1,7 +1,7 @@
 import streamlit as st
 
 from gl_task.data.todo import load_tasks
-from gl_task.logic import agent
+from gl_task.logic import agent, proactive
 
 
 def show_chat(settings):
@@ -15,6 +15,11 @@ def show_chat(settings):
     # what the bot did for the last question, for the Under the Hood page
     if "log" not in st.session_state:
         st.session_state.log = []
+    # the task the bot offered to do and all the tasks it offered in this session,
+    # each task is offered only once
+    if "offer" not in st.session_state:
+        st.session_state.offer = None
+        st.session_state.offered = []
     history = st.session_state.history
 
     # the field is blocked while the bot is working, so a new message cannot interrupt it
@@ -35,6 +40,10 @@ def show_chat(settings):
         for message in history:
             name = "You" if message["role"] == "user" else "Bot"
             st.write(f"**{name}:** {message['content']}")
+
+        # a new chat, the bot looks at the to-do list and may write first
+        if not history and "checked" not in st.session_state:
+            show_start(settings, history)
 
         # if the last message is from the user, the bot has to answer it,
         # so nothing is lost when the answer fails or is interrupted
@@ -62,6 +71,29 @@ def show_board(board):
         st.text(text)
 
 
+def show_start(settings, history):
+    bot = st.empty()
+    bot.write("**Bot:** _checking the to-do list..._")
+    try:
+        text, offer = proactive.check_tasks(settings, True, st.session_state.offered, st.session_state.log)
+    except ConnectionError:
+        st.error("Ollama does not answer")
+        st.button("Try again")
+        return
+
+    st.session_state.checked = True
+    if text:
+        history.append({
+            "role": "assistant",
+            "content": text,
+        })
+        keep_offer(offer)
+        bot.write(f"**Bot:** {text}")
+    else:
+        # nothing on the list, the chat stays empty
+        bot.empty()
+
+
 def show_answer(settings, history, board):
     steps = st.session_state.steps
     log = st.session_state.log
@@ -80,6 +112,14 @@ def show_answer(settings, history, board):
             answer += part
             bot.write(f"**Bot:** {answer}")
 
+        # the offered task is closed if it is done now,
+        # after a task update the bot offers its next task in the same message
+        bot.write(f"**Bot:** {answer}\n\n_checking the to-do list..._")
+        more, offer = proactive.after_answer(settings, steps, st.session_state.offer, st.session_state.offered, log)
+        show_board(board)
+        if more:
+            answer += "\n\n" + more
+
         # the answer goes to the history only after this,
         # so if the page is interrupted, the bot answers and remembers again
         bot.write(f"**Bot:** {answer}\n\n_remembering..._")
@@ -89,11 +129,18 @@ def show_answer(settings, history, board):
             "role": "assistant",
             "content": answer
         })
+        keep_offer(offer)
         steps.clear()
         bot.write(f"**Bot:** {answer}")
     except ConnectionError:
         st.error("Ollama does not answer")
         st.button("Try again")
+
+
+def keep_offer(offer):
+    st.session_state.offer = offer
+    if offer and offer not in st.session_state.offered:
+        st.session_state.offered.append(offer)
 
 
 def doing(decision):

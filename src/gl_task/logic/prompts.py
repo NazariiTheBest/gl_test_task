@@ -99,6 +99,15 @@ def persona_reminder(settings):
     return f"(Reply as {settings['bot_name']}, {settings['bot_role']}. {settings['instructions']})"
 
 
+def rewrite_prompt(settings, start, message):
+    # the code writes the message and the model only changes the style,
+    # alone it forgot tasks and made up results (see experiments/11)
+    prompt = reply_prompt(settings, []) + "\n\nRewrite this message in your own style. Keep every task and the question, do not add anything new"
+    if not start:
+        prompt += ", do not add a greeting"
+    return prompt + ":\n" + message
+
+
 # what to keep in the long-term memory, tested in experiments/05
 SAVE_RULES = """You decide what an assistant should remember about the user for a long time.
 
@@ -151,4 +160,20 @@ COMPARE_SCHEMA = {
         "answer": {"enum": ["same", "replaces", "different"]},
     },
     "required": ["thought", "answer"],
+}
+
+# the model does the offered task but never marks it as done itself,
+# so the code asks this, tested in experiments/11
+DONE_RULES = """You offered the user to do a task from the to-do list. Then you used some tools.
+Is the task done now? It is done only if the tools did exactly what the task asks and worked.
+
+Reply with JSON: {"thought": "...", "done": true or false}"""
+
+DONE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "thought": {"type": "string", "maxLength": 200},
+        "done": {"type": "boolean"},
+    },
+    "required": ["thought", "done"],
 }

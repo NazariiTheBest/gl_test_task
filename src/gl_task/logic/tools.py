@@ -50,7 +50,7 @@ def weather(city):
     # the search finds old forecasts, so the weather comes from Open-Meteo (see experiments/07)
     try:
         places = httpx.get("https://geocoding-api.open-meteo.com/v1/search", params={"name": city, "count": 1}, timeout=10).json().get("results")
-        if not places:
+        if not places or not same_place(city, places[0]):
             return f"There is no city called {city}."
         place = places[0]
         w = httpx.get("https://api.open-meteo.com/v1/forecast", params={
@@ -61,30 +61,43 @@ def weather(city):
             "timezone": "auto",
             "forecast_days": 7,
         }, timeout=10).json()
-    except (httpx.HTTPError, ValueError):
+
+        lines = [
+            f"Weather in {place['name']}, {place.get('country', '')}",
+            f"Right now: {round(w['current']['temperature_2m'])} C, {WEATHER_CODES.get(w['current']['weather_code'])}",
+        ]
+        # today, tomorrow and the weekend are written in words, because the model mixes up dates
+        for i, day in enumerate(w["daily"]["time"]):
+            date = datetime.date.fromisoformat(day)
+            name = date.strftime("%A")
+            if i == 0:
+                name = "Today, " + name
+            if i == 1:
+                name = "Tomorrow, " + name
+            if date.weekday() >= 5:
+                name += " (weekend)"
+            low = round(w["daily"]["temperature_2m_min"][i])
+            high = round(w["daily"]["temperature_2m_max"][i])
+            lines.append(f"{name}: from {low} to {high} C, {WEATHER_CODES.get(w['daily']['weather_code'][i])}")
+        return "\n".join(lines)
+    except (httpx.HTTPError, ValueError, KeyError):
+        # once the service answered without the weather (see experiments/11)
         return "The weather service does not answer."
 
-    lines = [
-        f"Weather in {place['name']}, {place.get('country', '')}",
-        f"Right now: {round(w['current']['temperature_2m'])} C, {WEATHER_CODES.get(w['current']['weather_code'])}",
-    ]
-    # today, tomorrow and the weekend are written in words, because the model mixes up dates
-    for i, day in enumerate(w["daily"]["time"]):
-        date = datetime.date.fromisoformat(day)
-        name = date.strftime("%A")
-        if i == 0:
-            name = "Today, " + name
-        if i == 1:
-            name = "Tomorrow, " + name
-        if date.weekday() >= 5:
-            name += " (weekend)"
-        low = round(w["daily"]["temperature_2m_min"][i])
-        high = round(w["daily"]["temperature_2m_max"][i])
-        lines.append(f"{name}: from {low} to {high} C, {WEATHER_CODES.get(w['daily']['weather_code'][i])}")
-    return "\n".join(lines)
+
+def same_place(city, place):
+    # the service also finds places whose name only starts with the asked one,
+    # so "trip" was Tripoli (see experiments/11)
+    asked = city.lower()
+    found = place["name"].lower()
+    return found == asked or not found.startswith(asked)
 
 
 def add_task(text, can_search):
+    # the same task is not added twice (see experiments/11)
+    for task in todo.open_tasks():
+        if task["text"].lower() == text.lower():
+            return f"Task {task['id']} is already on the list."
     # if a search is enough, the bot can do the task itself
     number = todo.add_task(text, "bot" if can_search else "you")
     return f"Task {number} added."

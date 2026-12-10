@@ -117,6 +117,25 @@ def show_monologue(log):
                 lines.append("  saved: " + fact)
             if not entry["saved"]:
                 lines.append("  nothing to save")
+        if entry["type"] == "done":
+            answer = "yes, the code marks it as done" if entry["done"] else "no"
+            lines.append(f"Is my task {entry['task']['id']} done? {answer}. {entry['thought']}")
+        if entry["type"] == "todo":
+            if entry["start"]:
+                lines.append("Checking the to-do list on startup:")
+            else:
+                lines.append("Checking the to-do list after a task update:")
+            for task in entry["user_tasks"]:
+                lines.append("  remind the user: " + task)
+            if entry["bot_task"]:
+                lines.append(f"  offer my task {entry['bot_task']['id']}: {entry['bot_task']['text']}")
+            if not entry["template"]:
+                lines.append("  nothing to say")
+            elif entry["good"]:
+                lines.append("  the model rewrote the message, the check passed: " + short(entry["written"]))
+            else:
+                lines.append("  the model's message did not pass the check: " + short(entry["written"]))
+                lines.append("  the template is shown: " + entry["template"])
 
     if lines:
         st.text("\n".join(lines))
